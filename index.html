@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Unser Familienplaner</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FDF6EE;
+    --card-recipe: #FF6B6B;
+    --card-play: #4ECDC4;
+    --card-family: #FFD93D;
+    --text-dark: #2D2D2D;
+    --text-mid: #666;
+    --white: #fff;
+    --radius: 20px;
+    --shadow: 0 8px 30px rgba(0,0,0,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Nunito', sans-serif; background: var(--bg); min-height: 100vh; overflow-x: hidden; }
+
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* HOME */
+  .home-header { padding: 52px 28px 24px; text-align: center; }
+  .home-header h1 { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--text-dark); }
+  .home-header p { color: var(--text-mid); font-size: 0.95rem; margin-top: 6px; }
+  .tiles { display: flex; flex-direction: column; gap: 18px; padding: 8px 24px 40px; }
+  .tile {
+    border-radius: var(--radius); padding: 28px 28px 24px; cursor: pointer;
+    box-shadow: var(--shadow); position: relative; overflow: hidden;
+    transition: transform 0.18s ease; min-height: 130px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .tile:active { transform: scale(0.97); }
+  .tile::before {
+    content: ''; position: absolute; width: 160px; height: 160px;
+    border-radius: 50%; background: rgba(255,255,255,0.15); top: -40px; right: -40px;
+  }
+  .tile-emoji { font-size: 2.6rem; }
+  .tile-label { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; color: var(--white); margin-top: 14px; }
+  .tile-count { font-size: 0.82rem; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600; }
+  .tile-recipe  { background: var(--card-recipe); }
+  .tile-play    { background: var(--card-play); }
+  .tile-family  { background: var(--card-family); }
+  .tile-family .tile-label, .tile-family .tile-count { color: var(--text-dark); }
+
+  /* CATEGORY */
+  #category { background: var(--bg); overflow-y: auto; }
+  .cat-header {
+    padding: 52px 24px 16px; display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  .back-btn {
+    width: 42px; height: 42px; border-radius: 50%; background: var(--white);
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.08); flex-shrink: 0; transition: transform 0.15s;
+  }
+  .back-btn:active { transform: scale(0.9); }
+  .cat-title { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--text-dark); }
+
+  .suggestions { padding: 16px 20px 10px; }
+  .section-label {
+    font-size: 0.74rem; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--text-mid); font-weight: 700; margin-bottom: 12px;
+  }
+  .suggestion-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .suggestion-card {
+    background: var(--white); border-radius: 16px; padding: 16px 12px 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.07);
+    display: flex; flex-direction: column; gap: 5px;
+    cursor: pointer; transition: transform 0.15s; position: relative; min-height: 100px;
+  }
+  .suggestion-card:active { transform: scale(0.96); }
+  .card-name { font-weight: 700; font-size: 0.9rem; color: var(--text-dark); line-height: 1.3; }
+  .card-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+  .card-tag {
+    font-size: 0.66rem; font-weight: 700; padding: 2px 7px;
+    border-radius: 20px; background: #f0f0f0; color: var(--text-mid);
+  }
+  .card-times { font-size: 0.7rem; color: var(--text-mid); margin-top: auto; padding-top: 4px; }
+  .card-accent { width: 24px; height: 4px; border-radius: 2px; margin-top: 5px; }
+  .chosen-badge {
+    position: absolute; top: 8px; right: 8px; width: 20px; height: 20px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; opacity: 0; transition: opacity 0.2s;
+  }
+  .suggestion-card.chosen .chosen-badge { opacity: 1; }
+  .suggestion-card.chosen { transform: scale(0.97); }
+
+  .shuffle-row { padding: 6px 20px 14px; }
+  .btn-shuffle {
+    width: 100%; padding: 15px; border-radius: 14px; border: none;
+    font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer;
+    background: var(--text-dark); color: var(--white); transition: transform 0.15s;
+  }
+  .btn-shuffle:active { transform: scale(0.97); }
+
+  /* FILTER BAR */
+  .filter-bar { padding: 0 20px 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .filter-chip {
+    padding: 6px 14px; border-radius: 20px; border: 2px solid #e0e0e0;
+    background: var(--white); font-family: 'Nunito', sans-serif;
+    font-size: 0.8rem; font-weight: 700; color: var(--text-mid); cursor: pointer; transition: all 0.15s;
+  }
+  .filter-chip.active { border-color: var(--text-dark); background: var(--text-dark); color: var(--white); }
+
+  /* ENTRY LIST */
+  .entry-section { padding: 0 20px 40px; }
+  .entry-section-label {
+    font-size: 0.74rem; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--text-mid); font-weight: 700; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .btn-add-small {
+    background: var(--text-dark); color: var(--white); border: none;
+    border-radius: 20px; padding: 5px 14px;
+    font-family: 'Nunito', sans-serif; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  }
+  .entry-list { display: flex; flex-direction: column; gap: 8px; }
+  .entry-item {
+    background: var(--white); border-radius: 14px; padding: 14px 12px 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; align-items: flex-start; gap: 8px;
+  }
+  .entry-item-body { flex: 1; cursor: pointer; }
+  .entry-item-name { font-weight: 700; font-size: 0.92rem; color: var(--text-dark); }
+  .entry-item-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .entry-item-comment {
+    font-size: 0.78rem; color: var(--text-mid); margin-top: 5px; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .entry-item-meta { font-size: 0.72rem; color: #aaa; margin-top: 6px; }
+  .entry-item-actions { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+  .btn-icon { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 5px 7px; color: #ccc; transition: color 0.15s; }
+  .btn-icon.edit:hover { color: #4ECDC4; }
+  .btn-icon.del:hover  { color: #FF6B6B; }
+  .empty-hint { text-align: center; color: var(--text-mid); font-size: 0.9rem; padding: 28px 0; }
+
+  /* DETAIL */
+  #detail { background: var(--bg); overflow-y: auto; }
+  .detail-header {
+    padding: 52px 24px 16px; display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  .detail-header-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--text-dark); flex: 1; }
+  .btn-edit-top {
+    background: var(--text-dark); color: var(--white); border: none;
+    border-radius: 20px; padding: 6px 16px;
+    font-family: 'Nunito', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+  }
+  .detail-body { padding: 20px 24px 40px; }
+  .detail-name { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: var(--text-dark); margin-bottom: 12px; line-height: 1.25; }
+  .detail-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .detail-tag { font-size: 0.78rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; background: var(--text-dark); color: var(--white); }
+  .detail-comment-box {
+    background: var(--white); border-radius: 16px; padding: 18px;
+    font-size: 0.92rem; line-height: 1.65; color: var(--text-dark);
+    white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.05); min-height: 80px;
+  }
+  .detail-comment-box.empty { color: var(--text-mid); font-style: italic; }
+  .detail-meta { font-size: 0.78rem; color: #aaa; margin-top: 14px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--white); border-radius: 28px 28px 0 0;
+    padding: 28px 22px 36px; width: 100%; max-width: 480px;
+    animation: slideUp 0.25s ease; max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; margin-bottom: 18px; color: var(--text-dark); }
+  .form-group { margin-bottom: 15px; }
+  .form-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-mid); font-weight: 700; margin-bottom: 6px; display: block; }
+  .modal input[type=text] {
+    width: 100%; padding: 13px 15px; border-radius: 12px;
+    border: 2px solid #eee; font-family: 'Nunito', sans-serif; font-size: 0.95rem;
+    outline: none; transition: border-color 0.15s;
+  }
+  .modal input[type=text]:focus { border-color: var(--text-dark); }
+
+  /* tags input */
+  .tags-input-area {
+    border: 2px solid #eee; border-radius: 12px; padding: 8px 12px;
+    display: flex; flex-wrap: wrap; gap: 6px; cursor: text;
+    transition: border-color 0.15s; min-height: 46px; align-items: center;
+  }
+  .tags-input-area:focus-within { border-color: var(--text-dark); }
+  .tag-pill {
+    background: var(--text-dark); color: var(--white); border-radius: 20px;
+    padding: 3px 10px; font-size: 0.78rem; font-weight: 700;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .tag-pill-remove { background: none; border: none; color: rgba(255,255,255,0.65); cursor: pointer; font-size: 0.88rem; padding: 0; line-height: 1; }
+  .tag-pill-remove:hover { color: #fff; }
+  .tags-text-input { border: none; outline: none; font-family: 'Nunito', sans-serif; font-size: 0.88rem; flex: 1; min-width: 80px; background: transparent; }
+  .tag-hint { font-size: 0.72rem; color: #aaa; margin-top: 4px; }
+
+  .modal textarea {
+    width: 100%; padding: 13px 15px; border-radius: 12px;
+    border: 2px solid #eee; font-family: 'Nunito', sans-serif;
+    font-size: 0.92rem; outline: none; transition: border-color 0.15s;
+    resize: vertical; min-height: 130px; line-height: 1.55;
+  }
+  .modal textarea:focus { border-color: var(--text-dark); }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-cancel {
+    flex: 1; padding: 14px; border-radius: 12px; border: 2px solid #eee;
+    background: transparent; font-family: 'Nunito', sans-serif;
+    font-size: 0.95rem; font-weight: 700; cursor: pointer; color: var(--text-mid);
+  }
+  .btn-save {
+    flex: 2; padding: 14px; border-radius: 12px; border: none;
+    background: var(--text-dark); color: var(--white);
+    font-family: 'Nunito', sans-serif; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+  }
+
+  @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.05)} 100%{transform:scale(1)} }
+  .suggestion-card.pop { animation: pop 0.3s ease; }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen active">
+  <div class="home-header">
+    <h1>Unser Familienplaner</h1>
+    <p>Was machen wir heute? 🌟</p>
+  </div>
+  <div class="tiles">
+    <div class="tile tile-recipe" onclick="openCategory('recipe')">
+      <div class="tile-emoji">🍽️</div>
+      <div><div class="tile-label">Rezepte</div><div class="tile-count" id="count-recipe">0 Einträge</div></div>
+    </div>
+    <div class="tile tile-play" onclick="openCategory('play')">
+      <div class="tile-emoji">🎲</div>
+      <div><div class="tile-label">Spielideen</div><div class="tile-count" id="count-play">0 Einträge</div></div>
+    </div>
+    <div class="tile tile-family" onclick="openCategory('family')">
+      <div class="tile-emoji">🌳</div>
+      <div><div class="tile-label">Unternehmungen</div><div class="tile-count" id="count-family">0 Einträge</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORY -->
+<div id="category" class="screen">
+  <div class="cat-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="cat-title" id="cat-title"></div>
+  </div>
+  <div class="suggestions">
+    <div class="section-label">🎲 Deine 4 Vorschläge</div>
+    <div class="suggestion-cards" id="suggestion-cards"></div>
+  </div>
+  <div class="shuffle-row">
+    <button class="btn-shuffle" onclick="shuffle()">↺ Neu mischen</button>
+  </div>
+  <div class="filter-bar" id="filter-bar"></div>
+  <div class="entry-section">
+    <div class="entry-section-label">
+      <span>Alle Einträge</span>
+      <button class="btn-add-small" onclick="openModal(null)">+ Hinzufügen</button>
+    </div>
+    <div class="entry-list" id="entry-list"></div>
+    <div class="empty-hint" id="empty-hint" style="display:none">Noch keine Einträge – füge deinen ersten hinzu! 👆</div>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div id="detail" class="screen">
+  <div class="detail-header">
+    <button class="back-btn" onclick="show('category')">←</button>
+    <div class="detail-header-title">Details</div>
+    <button class="btn-edit-top" onclick="openModal(currentDetailId)">✏️ Bearbeiten</button>
+  </div>
+  <div class="detail-body">
+    <div class="detail-name" id="detail-name"></div>
+    <div class="detail-tags" id="detail-tags"></div>
+    <div class="detail-comment-box" id="detail-comment"></div>
+    <div class="detail-meta" id="detail-meta"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <h3 id="modal-title">Eintrag hinzufügen</h3>
+
+    <div class="form-group">
+      <label class="form-label">Name *</label>
+      <input type="text" id="modal-name" placeholder="z.B. Spaghetti Bolognese" maxlength="80" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Tags</label>
+      <div class="tags-input-area" id="tags-input-area" onclick="document.getElementById('tag-input').focus()">
+        <input type="text" class="tags-text-input" id="tag-input" placeholder="z.B. vegetarisch, Frühstück…" maxlength="30" />
+      </div>
+      <div class="tag-hint">Enter oder Komma drücken → Tag wird hinzugefügt</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Kommentar / Details</label>
+      <textarea id="modal-comment" placeholder="Rezepttext, Link, Zutaten, Notizen… Copy-Paste möglich!"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Abbrechen</button>
+      <button class="btn-save" onclick="saveEntry()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEYS = { recipe:'fp2_recipe', play:'fp2_play', family:'fp2_family' };
+const META  = {
+  recipe: { label:'Rezepte',        emoji:'🍽️', color:'#FF6B6B' },
+  play:   { label:'Spielideen',     emoji:'🎲', color:'#4ECDC4' },
+  family: { label:'Unternehmungen', emoji:'🌳', color:'#FFD93D' },
+};
+
+let currentCat      = 'recipe';
+let currentSuggestions = [];
+let currentDetailId = null;
+let editingId       = null;
+let modalTags       = [];
+let activeFilter    = null;
+
+/* ── storage ── */
+function load(cat){ try{ return JSON.parse(localStorage.getItem(KEYS[cat]))||[]; }catch{ return []; } }
+function save(cat,d){ localStorage.setItem(KEYS[cat],JSON.stringify(d)); }
+
+/* ── weighted random ── */
+function weightedSample(entries,n){
+  if(!entries.length) return [];
+  n=Math.min(n,entries.length);
+  const w=entries.map(e=>1/(e.picks+1));
+  const res=[],pool=[...entries],pw=[...w];
+  for(let i=0;i<n;i++){
+    const tot=pw.reduce((a,b)=>a+b,0);
+    let r=Math.random()*tot,idx=0;
+    for(let j=0;j<pw.length;j++){ r-=pw[j]; if(r<=0){idx=j;break;} }
+    res.push(pool[idx]); pool.splice(idx,1); pw.splice(idx,1);
+  }
+  return res;
+}
+
+/* ── screens ── */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const el=document.getElementById(id);
+  el.classList.add('active');
+  el.scrollTop=0;
+}
+
+function goHome(){ show('home'); updateHomeCounts(); }
+
+function openCategory(cat){
+  currentCat=cat; activeFilter=null;
+  document.getElementById('cat-title').textContent=META[cat].emoji+'  '+META[cat].label;
+  show('category'); renderAll();
+}
+
+/* ── home ── */
+function updateHomeCounts(){
+  for(const cat of ['recipe','play','family']){
+    const n=load(cat).length;
+    document.getElementById('count-'+cat).textContent=n===1?'1 Eintrag':n+' Einträge';
+  }
+}
+
+/* ── category ── */
+function renderAll(){ renderSuggestions(); renderFilterBar(); renderEntryList(); }
+function shuffle(){ renderSuggestions(true); }
+
+function renderSuggestions(animate){
+  const entries=load(currentCat);
+  currentSuggestions=weightedSample(entries,4);
+  const container=document.getElementById('suggestion-cards');
+  const col=META[currentCat].color;
+  if(!entries.length){
+    container.innerHTML=`<div style="grid-column:1/-1;text-align:center;color:#aaa;padding:24px 0;font-size:0.88rem">Füge zuerst Einträge hinzu ✨</div>`;
+    return;
+  }
+  container.innerHTML=currentSuggestions.map((e,i)=>`
+    <div class="suggestion-card${animate?' pop':''}" onclick="pickSuggestion(${i})" id="scard-${i}">
+      <div class="chosen-badge" style="background:${col}22;color:${col}">✓</div>
+      <div class="card-name">${esc(e.name)}</div>
+      ${(e.tags||[]).length?`<div class="card-tags">${e.tags.map(t=>`<span class="card-tag">${esc(t)}</span>`).join('')}</div>`:''}
+      <div class="card-times">${e.picks}× gewählt</div>
+      <div class="card-accent" style="background:${col}"></div>
+    </div>`).join('');
+}
+
+function pickSuggestion(idx){
+  const card=document.getElementById('scard-'+idx);
+  card.classList.toggle('chosen');
+  const entry=currentSuggestions[idx];
+  const entries=load(currentCat);
+  const found=entries.find(e=>e.id===entry.id);
+  if(found&&card.classList.contains('chosen')){
+    found.picks++; save(currentCat,entries);
+    card.querySelector('.card-times').textContent=found.picks+'× gewählt';
+  }
+}
+
+/* ── filter ── */
+function renderFilterBar(){
+  const entries=load(currentCat);
+  const allTags=[...new Set(entries.flatMap(e=>e.tags||[]))].sort();
+  const bar=document.getElementById('filter-bar');
+  if(!allTags.length){ bar.innerHTML=''; return; }
+  bar.innerHTML=[`<button class="filter-chip${!activeFilter?' active':''}" onclick="setFilter(null)">Alle</button>`]
+    .concat(allTags.map(t=>`<button class="filter-chip${activeFilter===t?' active':''}" onclick="setFilter(${JSON.stringify(t)})">${esc(t)}</button>`))
+    .join('');
+}
+function setFilter(tag){ activeFilter=tag; renderFilterBar(); renderEntryList(); }
+
+/* ── entry list ── */
+function renderEntryList(){
+  let entries=load(currentCat);
+  if(activeFilter) entries=entries.filter(e=>(e.tags||[]).includes(activeFilter));
+  const list=document.getElementById('entry-list');
+  const hint=document.getElementById('empty-hint');
+  if(!entries.length){
+    list.innerHTML=''; hint.style.display='block';
+    hint.textContent=activeFilter?`Keine Einträge mit Tag „${activeFilter}"`:' Noch keine Einträge – füge deinen ersten hinzu! 👆';
+    return;
+  }
+  hint.style.display='none';
+  list.innerHTML=entries.map(e=>`
+    <div class="entry-item">
+      <div class="entry-item-body" onclick="openDetail('${e.id}')">
+        <div class="entry-item-name">${esc(e.name)}</div>
+        ${(e.tags||[]).length?`<div class="entry-item-tags">${e.tags.map(t=>`<span class="card-tag">${esc(t)}</span>`).join('')}</div>`:''}
+        ${e.comment?`<div class="entry-item-comment">${esc(e.comment)}</div>`:''}
+        <div class="entry-item-meta">${e.picks}× gewählt</div>
+      </div>
+      <div class="entry-item-actions">
+        <button class="btn-icon edit" onclick="openModal('${e.id}')">✏️</button>
+        <button class="btn-icon del"  onclick="deleteEntry('${e.id}')">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ── detail ── */
+function openDetail(id){
+  const e=load(currentCat).find(x=>x.id===id); if(!e) return;
+  currentDetailId=id;
+  document.getElementById('detail-name').textContent=e.name;
+  const tagsEl=document.getElementById('detail-tags');
+  tagsEl.innerHTML=(e.tags||[]).map(t=>`<span class="detail-tag">${esc(t)}</span>`).join('');
+  const cEl=document.getElementById('detail-comment');
+  if(e.comment&&e.comment.trim()){ cEl.textContent=e.comment; cEl.classList.remove('empty'); }
+  else { cEl.textContent='Kein Kommentar vorhanden.'; cEl.classList.add('empty'); }
+  document.getElementById('detail-meta').textContent=`${e.picks}× gewählt`;
+  show('detail');
+}
+
+/* ── modal ── */
+function openModal(id){
+  editingId=id||null; modalTags=[];
+  if(id){
+    const e=load(currentCat).find(x=>x.id===id); if(!e) return;
+    document.getElementById('modal-title').textContent='✏️ Eintrag bearbeiten';
+    document.getElementById('modal-name').value=e.name;
+    document.getElementById('modal-comment').value=e.comment||'';
+    modalTags=[...(e.tags||[])];
+  } else {
+    document.getElementById('modal-title').textContent='+ '+META[currentCat].label+' hinzufügen';
+    document.getElementById('modal-name').value='';
+    document.getElementById('modal-comment').value='';
+  }
+  renderTagPills();
+  document.getElementById('tag-input').value='';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('modal-name').focus(),300);
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+function closeModalOutside(e){ if(e.target===document.getElementById('modal-overlay')) closeModal(); }
+
+/* tags */
+function renderTagPills(){
+  const area=document.getElementById('tags-input-area');
+  area.querySelectorAll('.tag-pill').forEach(p=>p.remove());
+  const input=document.getElementById('tag-input');
+  modalTags.forEach((t,i)=>{
+    const pill=document.createElement('span');
+    pill.className='tag-pill';
+    pill.innerHTML=`${esc(t)} <button class="tag-pill-remove" onclick="removeTag(${i})">×</button>`;
+    area.insertBefore(pill,input);
+  });
+}
+function removeTag(i){ modalTags.splice(i,1); renderTagPills(); }
+function commitTagInput(){
+  const input=document.getElementById('tag-input');
+  const val=input.value.replace(/,/g,'').trim();
+  if(val&&!modalTags.includes(val)){ modalTags.push(val); renderTagPills(); }
+  input.value='';
+}
+
+const tagInput=document.getElementById('tag-input');
+tagInput.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===','){ e.preventDefault(); commitTagInput(); }
+  if(e.key==='Backspace'&&!e.target.value&&modalTags.length){ modalTags.pop(); renderTagPills(); }
+});
+tagInput.addEventListener('blur',commitTagInput);
+
+function saveEntry(){
+  commitTagInput();
+  const name=document.getElementById('modal-name').value.trim();
+  if(!name){ document.getElementById('modal-name').focus(); return; }
+  const comment=document.getElementById('modal-comment').value.trim();
+  const entries=load(currentCat);
+  if(editingId){
+    const found=entries.find(e=>e.id===editingId);
+    if(found){ found.name=name; found.tags=[...modalTags]; found.comment=comment; }
+  } else {
+    entries.push({id:Date.now().toString(),name,tags:[...modalTags],comment,picks:0});
+  }
+  save(currentCat,entries);
+  closeModal();
+  if(editingId&&currentDetailId===editingId) openDetail(editingId);
+  renderAll();
+}
+
+function deleteEntry(id){
+  if(!confirm('Eintrag löschen?')) return;
+  save(currentCat,load(currentCat).filter(e=>e.id!==id));
+  if(currentDetailId===id){ show('category'); }
+  renderAll();
+}
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+updateHomeCounts();
+</script>
+</body>
+</html>
